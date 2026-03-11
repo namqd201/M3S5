@@ -19,4 +19,6 @@ public class Course {
     private String title;
 
     private String description;
+
+    private CourseStatus status;
 }

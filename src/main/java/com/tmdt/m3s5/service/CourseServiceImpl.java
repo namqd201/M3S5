@@ -1,7 +1,9 @@
 package com.tmdt.m3s5.service;
 
 import com.tmdt.m3s5.dto.CourseResponse;
+import com.tmdt.m3s5.dto.PageResponse;
 import com.tmdt.m3s5.entity.Course;
+import com.tmdt.m3s5.entity.CourseStatus;
 import com.tmdt.m3s5.mapper.CourseMapper;
 import com.tmdt.m3s5.repository.CourseRepository;
 import com.tmdt.m3s5.service.interfaces.CourseService;
@@ -20,45 +22,82 @@ public class CourseServiceImpl implements CourseService {
     private final CourseMapper courseMapper;
 
     @Override
-    public Page<CourseResponse> getPagedCourses(
+    public PageResponse<CourseResponse> getPagedCourses(
             int page,
             int size,
             String sortBy,
-            Sort.Direction direction
+            Sort.Direction direction,
+            CourseStatus status
     ) {
 
-        // Safety check cho page
         if (page < 0) {
             page = 0;
         }
 
-        // Safety check cho size
         if (size <= 0) {
             size = 10;
         }
 
-        // Xác định field sort
-        String sortField;
-        if (sortBy == null || sortBy.trim().isEmpty()) {
-            sortField = "id";
-        } else {
-            sortField = sortBy;
-        }
+        String sortField = (sortBy == null || sortBy.trim().isEmpty())
+                ? "id"
+                : sortBy;
 
-        // Xác định direction
         Sort.Direction sortDirection =
                 (direction == null) ? Sort.Direction.DESC : direction;
 
-        // Tạo Sort
         Sort sort = Sort.by(sortDirection, sortField);
 
-        // Tạo Pageable
         Pageable pageable = PageRequest.of(page, size, sort);
 
-        // Lấy dữ liệu từ DB
-        Page<Course> coursePage = courseRepository.findAll(pageable);
+        Page<Course> coursePage =
+                courseRepository.findAllByStatus(status, pageable);
 
-        // Map Page<Course> → Page<CourseResponse>
-        return coursePage.map(courseMapper::toResponse);
+        Page<CourseResponse> dtoPage =
+                coursePage.map(courseMapper::toResponse);
+
+        return PageResponse.<CourseResponse>builder()
+                .items(dtoPage.getContent())
+                .page(dtoPage.getNumber())
+                .size(dtoPage.getSize())
+                .totalItems((int) dtoPage.getTotalElements())
+                .totalPages(dtoPage.getTotalPages())
+                .last(dtoPage.isLast())
+                .build();
+    }
+
+    @Override
+    public PageResponse<CourseResponse> searchCourses(int page, int size, String sortBy, Sort.Direction direction, CourseStatus status, String keyword) {
+        if (page < 0) {
+            page = 0;
+        }
+
+        if (size <= 0) {
+            size = 10;
+        }
+
+        Pageable pageable;
+
+        if (sortBy == null || direction == null) {
+
+            pageable = PageRequest.of(page, size);
+
+        } else {
+
+            Sort sort = Sort.by(direction, sortBy);
+            pageable = PageRequest.of(page, size, sort);
+
+        }
+
+        Page<CourseResponse> dtoPage =
+                courseRepository.searchCourses(status, keyword, pageable);
+
+        return PageResponse.<CourseResponse>builder()
+                .items(dtoPage.getContent())
+                .page(dtoPage.getNumber())
+                .size(dtoPage.getSize())
+                .totalItems((int) dtoPage.getTotalElements())
+                .totalPages(dtoPage.getTotalPages())
+                .last(dtoPage.isLast())
+                .build();
     }
 }
